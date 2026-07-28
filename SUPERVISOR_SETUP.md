@@ -88,9 +88,11 @@ This will download the project and install all required packages. Wait for it to
 ### Step 5: Configure the Project
 
 1. Open the project folder (where you ran `npm install`)
-2. Find the file called **`.env`** (it might show as just `.env` without extension)
-3. Right-click -> **Open with** -> **Notepad**
-4. Replace the placeholder values:
+2. Find the file called **`.env.example`**
+3. Right-click -> **Copy**, then **Paste** — you now have a copy called `.env.example - Copy`
+4. Rename it to **`.env`** (remove the `.example` part)
+5. Right-click `.env` -> **Open with** -> **Notepad**
+6. Replace the placeholder values:
 
 ```
 JIRA_BASE_URL=http://YOUR_JIRA_DC_URL_HERE
@@ -103,7 +105,7 @@ JIRA_BASE_URL=http://jira.yourcompany.com
 JIRA_DATA_CENTER_PAT=ATATT3xFfGF0...your...actual...token...here
 ```
 
-5. **Save** the file (Ctrl+S)
+7. **Save** the file (Ctrl+S)
 
 ### Step 6: Run the Tool
 
