@@ -170,13 +170,6 @@ Your Jira uses HTTPS with an internal certificate. Uncomment this line in `.env`
 NODE_TLS_REJECT_UNAUTHORIZED=0
 ```
 
-### Connection works in browser but not in the tool
-Your network might use a proxy. Uncomment and edit this line in `.env`:
-```
-HTTP_PROXY=http://proxy.yourcompany.com:8080
-```
-Ask IT for the proxy address and port.
-
 ### Port 3000 already in use
 Another program is using port 3000. Either close that program, or change `PORT=3000` in `.env` to another number like `PORT=3001`.
 
@@ -235,5 +228,4 @@ curl -X POST http://localhost:3000/api/poll
 | `JIRA_SOURCE_STATUS` | signalé intégrateur | Status to search for |
 | `JIRA_TARGET_STATUS` | En Analyse | Status to move tickets to |
 | `NODE_TLS_REJECT_UNAUTHORIZED` | (commented out) | Uncomment for HTTPS with self-signed cert |
-| `HTTP_PROXY` | (commented out) | Uncomment if network uses a proxy |
 | `JIRA_WEBHOOK_SECRET` | (not needed) | Only for webhook security |
