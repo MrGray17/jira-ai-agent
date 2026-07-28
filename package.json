@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "NODE_ENV=development node index.js",
+    "dev": "node index.js",
     "test": "vitest run tests/",
     "test:watch": "vitest tests/"
   },

@@ -1,10 +1,8 @@
 import express from 'express';
 import dotenv from 'dotenv';
-import { pool, initializeDatabase, testConnection } from './src/db.js';
 import { corsMiddleware } from './src/middleware/cors.js';
 import webhookRoutes from './src/routes/webhooks.js';
-import apiRoutes from './src/routes/api.js';
-import { startSlaMonitor } from './src/services/sla.js';
+import { startPolling, getPollingStatus, pollOnce } from './src/services/polling.js';
 
 dotenv.config();
 
@@ -21,15 +19,40 @@ app.use(corsMiddleware);
 
 // Routes
 app.use(webhookRoutes);
-app.use(apiRoutes);
+
+// Manual poll trigger
+app.post('/api/poll', async (req, res) => {
+  try {
+    await pollOnce();
+    res.json({ status: 'completed', ...getPollingStatus() });
+  } catch (err) {
+    res.status(500).json({ status: 'error', error: err.message });
+  }
+});
+
+// Polling status endpoint
+app.get('/api/polling-status', (req, res) => {
+  res.json(getPollingStatus());
+});
 
 // Start server
-app.listen(PORT, () => {
-  console.log(`[Server] Core Orchestrator running on port ${PORT}`);
-  console.log(`[Tunnel Target] Expose http://localhost:${PORT} to your network tunnel.`);
+app.listen(PORT, async () => {
+  console.log(`===========================================`);
+  console.log(`[Server] Jira AI Agent - Maroc Telecom`);
+  console.log(`[Server] Running on port ${PORT}`);
+  console.log(`===========================================`);
 
-  // Initialize database and start monitors
-  testConnection();
-  initializeDatabase();
-  startSlaMonitor();
+  // Validate .env
+  const jiraUrl = process.env.JIRA_BASE_URL || '';
+  const pat = process.env.JIRA_DATA_CENTER_PAT || '';
+
+  if (!jiraUrl || jiraUrl.includes('YOUR_JIRA_DC_URL_HERE')) {
+    console.warn('[Config] WARNING: JIRA_BASE_URL not configured in .env');
+  }
+  if (!pat || pat.includes('YOUR_PERSONAL_ACCESS_TOKEN_HERE')) {
+    console.warn('[Config] WARNING: JIRA_DATA_CENTER_PAT not configured in .env');
+  }
+
+  // Start polling
+  startPolling();
 });
