@@ -48,22 +48,39 @@ export async function pollOnce() {
 }
 
 export function startPolling(intervalMs) {
-  const interval = intervalMs || parseInt(process.env.JIRA_POLL_INTERVAL) || DEFAULT_INTERVAL;
+  const baseInterval = intervalMs || parseInt(process.env.JIRA_POLL_INTERVAL) || DEFAULT_INTERVAL;
 
   if (pollIntervalId) {
     clearInterval(pollIntervalId);
   }
 
-  pollIntervalId = setInterval(pollOnce, interval);
-  logger.info(`Polling started. Interval: ${interval / 1000}s.`);
+  function scheduleNext() {
+    // Add randomness: +/- 30% of base interval
+    // So 5 min becomes 3.5 - 6.5 min range
+    const jitter = baseInterval * 0.3;
+    const randomized = baseInterval + (Math.random() * jitter * 2 - jitter);
+    const interval = Math.round(randomized);
+
+    pollIntervalId = setTimeout(async () => {
+      await pollOnce();
+      scheduleNext();
+    }, interval);
+
+    logger.info(`Next poll in ${Math.round(interval / 1000)}s.`);
+  }
+
+  logger.info(`Polling started. Base interval: ${baseInterval / 1000}s (randomized).`);
 
   // First poll after 10 seconds
-  setTimeout(pollOnce, 10000);
+  setTimeout(pollOnce, 10000).unref();
+
+  // Schedule recurring polls
+  scheduleNext();
 }
 
 export function stopPolling() {
   if (pollIntervalId) {
-    clearInterval(pollIntervalId);
+    clearTimeout(pollIntervalId);
     pollIntervalId = null;
     logger.info('Polling stopped.');
   }
