@@ -1,30 +1,20 @@
 {
   "name": "jira-ai-agent",
   "version": "1.0.0",
-  "description": "AI-powered Jira ticket triage and automation system",
+  "description": "Jira ticket transition automation for Maroc Telecom",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "node index.js",
-    "test": "vitest run tests/",
-    "test:watch": "vitest tests/"
+    "start": "node index.js"
   },
   "keywords": [
     "jira",
-    "ai",
-    "triage",
     "automation"
   ],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "pg": "^8.13.0"
-  },
-  "devDependencies": {
-    "vitest": "^4.0.8"
+    "express": "^5.2.1"
   }
 }

@@ -2,6 +2,13 @@
 node_modules/
 jspm_packages/
 
+# Build Output
+dist/
+out-tsc/
+
+# Angular Cache
+.angular/
+
 # Environment Configurations (CRITICAL SECURITY)
 .env
 .env.local
@@ -19,5 +26,6 @@ logs/
 # Operating System Garbage Files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 CODEBASE.md
