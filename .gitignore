@@ -9,6 +9,9 @@ out-tsc/
 # Angular Cache
 .angular/
 
+# Logs
+logs/
+
 # Environment Configurations (CRITICAL SECURITY)
 .env
 .env.local
@@ -20,7 +23,6 @@ out-tsc/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-logs/
 *.log
 
 # Operating System Garbage Files

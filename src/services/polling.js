@@ -1,4 +1,5 @@
 import { searchByStatus, transitionIssue } from './jira.js';
+import logger from '../logger.js';
 
 const DEFAULT_INTERVAL = 5 * 60 * 1000;
 
@@ -8,7 +9,7 @@ let pollIntervalId = null;
 
 export async function pollOnce() {
   if (isPolling) {
-    console.log('[Polling] Skipping - previous poll still in progress');
+    logger.info('Skipping - previous poll still in progress');
     return;
   }
 
@@ -17,30 +18,30 @@ export async function pollOnce() {
 
   isPolling = true;
   lastPollTime = new Date().toISOString();
-  console.log(`\n[Polling] Starting poll at ${lastPollTime}`);
-  console.log(`[Polling] Searching: "${sourceStatus}" -> "${targetStatus}"`);
+  logger.info(`Starting poll at ${lastPollTime}`);
+  logger.info(`Searching: "${sourceStatus}" -> "${targetStatus}"`);
 
   try {
     const tickets = await searchByStatus(sourceStatus);
 
     if (tickets.length === 0) {
-      console.log('[Polling] No tickets found.');
+      logger.info('No tickets found.');
       return;
     }
 
-    console.log(`[Polling] Found ${tickets.length} ticket(s).`);
+    logger.info(`Found ${tickets.length} ticket(s).`);
 
     for (const ticket of tickets) {
       const ticketKey = ticket.key;
       const summary = ticket.fields.summary;
-      console.log(`[Polling] ${ticketKey}: ${summary}`);
+      logger.info(`${ticketKey}: ${summary}`);
 
       await transitionIssue(ticketKey, targetStatus);
     }
 
-    console.log(`[Polling] Done.`);
+    logger.info('Done.');
   } catch (err) {
-    console.error('[Polling] Error:', err.message);
+    logger.error({ err }, 'Error during poll');
   } finally {
     isPolling = false;
   }
@@ -54,7 +55,7 @@ export function startPolling(intervalMs) {
   }
 
   pollIntervalId = setInterval(pollOnce, interval);
-  console.log(`[Polling] Started. Interval: ${interval / 1000}s.`);
+  logger.info(`Polling started. Interval: ${interval / 1000}s.`);
 
   // First poll after 10 seconds
   setTimeout(pollOnce, 10000);
@@ -64,7 +65,7 @@ export function stopPolling() {
   if (pollIntervalId) {
     clearInterval(pollIntervalId);
     pollIntervalId = null;
-    console.log('[Polling] Stopped.');
+    logger.info('Polling stopped.');
   }
 }
 

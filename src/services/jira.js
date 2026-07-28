@@ -1,3 +1,5 @@
+import logger from '../logger.js';
+
 const FETCH_TIMEOUT = 30000;
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 5000;
@@ -31,7 +33,7 @@ async function fetchWithRetry(url, options = {}, retries = MAX_RETRIES) {
       return await fetchWithTimeout(url, options);
     } catch (err) {
       if (attempt === retries) throw err;
-      console.log(`[Jira API] Attempt ${attempt}/${retries} failed: ${err.message}. Retrying in ${RETRY_DELAY / 1000}s...`);
+      logger.info(`Attempt ${attempt}/${retries} failed: ${err.message}. Retrying in ${RETRY_DELAY / 1000}s...`);
       await new Promise((r) => setTimeout(r, RETRY_DELAY));
     }
   }
@@ -42,39 +44,39 @@ export async function searchByStatus(statusName) {
   const pat = process.env.JIRA_DATA_CENTER_PAT;
 
   if (!baseUrl || baseUrl.includes('YOUR_JIRA_DC_URL_HERE')) {
-    console.error('[Jira API] JIRA_BASE_URL not configured in .env');
+    logger.error('JIRA_BASE_URL not configured in .env');
     return [];
   }
 
   if (!pat || pat.includes('YOUR_PERSONAL_ACCESS_TOKEN_HERE')) {
-    console.error('[Jira API] JIRA_DATA_CENTER_PAT not configured in .env');
+    logger.error('JIRA_DATA_CENTER_PAT not configured in .env');
     return [];
   }
 
   const jql = `status = "${statusName}"`;
   const url = `${baseUrl}/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=summary,status`;
 
-  console.log(`[Jira API] Searching: ${jql}`);
+  logger.info(`Searching: ${jql}`);
 
   try {
     const response = await fetchWithRetry(url, { headers: getAuthHeaders() });
 
     if (!response.ok) {
       const body = await response.text();
-      console.error(`[Jira API] Search failed: ${response.status} - ${body.substring(0, 300)}`);
+      logger.error(`Search failed: ${response.status} - ${body.substring(0, 300)}`);
 
-      if (response.status === 401) console.error('[Jira API] AUTH FAILED - Check PAT token');
-      if (response.status === 403) console.error('[Jira API] FORBIDDEN - Account lacks search permissions');
-      if (response.status === 404) console.error('[Jira API] NOT FOUND - Check URL, is VPN connected?');
+      if (response.status === 401) logger.error('AUTH FAILED - Check PAT token');
+      if (response.status === 403) logger.error('FORBIDDEN - Account lacks search permissions');
+      if (response.status === 404) logger.error('NOT FOUND - Check URL, is VPN connected?');
 
       return [];
     }
 
     const data = await response.json();
-    console.log(`[Jira API] Found ${data.issues?.length || 0} ticket(s) with status "${statusName}"`);
+    logger.info(`Found ${data.issues?.length || 0} ticket(s) with status "${statusName}"`);
     return data.issues || [];
   } catch (err) {
-    console.error(`[Jira API] Search error: ${err.message}`);
+    logger.error({ err }, 'Search error');
     return [];
   }
 }
@@ -83,14 +85,14 @@ export async function transitionIssue(issueKey, targetStatus) {
   const baseUrl = process.env.JIRA_BASE_URL;
 
   if (!baseUrl || baseUrl.includes('YOUR_JIRA_DC_URL_HERE')) {
-    console.error('[Jira API] JIRA_BASE_URL not configured');
+    logger.error('JIRA_BASE_URL not configured');
     return false;
   }
 
   const transitionsUrl = `${baseUrl}/rest/api/2/issue/${issueKey}/transitions`;
 
   try {
-    console.log(`[Jira API] Fetching transitions for ${issueKey}...`);
+    logger.info(`Fetching transitions for ${issueKey}...`);
 
     const schemaResponse = await fetchWithRetry(transitionsUrl, { headers: getAuthHeaders() });
 
@@ -102,11 +104,11 @@ export async function transitionIssue(issueKey, targetStatus) {
     const transitions = schemaData.transitions || [];
 
     if (transitions.length === 0) {
-      console.log(`[Jira API] No transitions available for ${issueKey}`);
+      logger.info(`No transitions available for ${issueKey}`);
       return false;
     }
 
-    console.log(`[Jira API] Available: ${transitions.map((t) => `"${t.name}"`).join(', ')}`);
+    logger.info(`Available: ${transitions.map((t) => `"${t.name}"`).join(', ')}`);
 
     let targetTransition = transitions.find((t) => t.name === targetStatus);
     if (!targetTransition) {
@@ -114,12 +116,12 @@ export async function transitionIssue(issueKey, targetStatus) {
     }
 
     if (!targetTransition) {
-      console.error(`[Jira API] Transition "${targetStatus}" NOT FOUND for ${issueKey}`);
-      console.error(`[Jira API] Available: ${transitions.map((t) => t.name).join(', ')}`);
+      logger.error(`Transition "${targetStatus}" NOT FOUND for ${issueKey}`);
+      logger.error(`Available: ${transitions.map((t) => t.name).join(', ')}`);
       return false;
     }
 
-    console.log(`[Jira API] Executing transition "${targetTransition.name}" (id:${targetTransition.id})...`);
+    logger.info(`Executing transition "${targetTransition.name}" (id:${targetTransition.id})...`);
 
     const transitionResponse = await fetchWithTimeout(transitionsUrl, {
       method: 'POST',
@@ -128,15 +130,15 @@ export async function transitionIssue(issueKey, targetStatus) {
     });
 
     if (transitionResponse.ok || transitionResponse.status === 204) {
-      console.log(`[Jira API] SUCCESS: ${issueKey} moved to "${targetStatus}"`);
+      logger.info(`SUCCESS: ${issueKey} moved to "${targetStatus}"`);
       return true;
     } else {
       const body = await transitionResponse.text();
-      console.error(`[Jira API] Transition rejected: ${transitionResponse.status} - ${body}`);
+      logger.error(`Transition rejected: ${transitionResponse.status} - ${body}`);
       return false;
     }
   } catch (err) {
-    console.error(`[Jira API Error] ${issueKey}: ${err.message}`);
+    logger.error({ err }, `Error for ${issueKey}`);
     return false;
   }
 }

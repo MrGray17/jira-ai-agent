@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { verifyJiraSignature } from '../middleware/auth.js';
 import { transitionIssue } from '../services/jira.js';
+import logger from '../logger.js';
 
 const router = Router();
 
@@ -11,7 +12,7 @@ router.post('/webhooks/jira', verifyJiraSignature, async (req, res) => {
     const payload = req.body;
 
     if (!payload.issue) {
-      console.log('[Webhook] Payload without issue data - skipping.');
+      logger.info('Payload without issue data - skipping.');
       return;
     }
 
@@ -21,16 +22,16 @@ router.post('/webhooks/jira', verifyJiraSignature, async (req, res) => {
     const sourceStatus = process.env.JIRA_SOURCE_STATUS || 'signalé intégrateur';
     const targetStatus = process.env.JIRA_TARGET_STATUS || 'En Analyse';
 
-    console.log(`\n[Webhook] ${ticketKey} | Status: ${currentStatus} | ${summary}`);
+    logger.info(`${ticketKey} | Status: ${currentStatus} | ${summary}`);
 
     if (currentStatus.toLowerCase() !== sourceStatus.toLowerCase()) {
-      console.log(`[Webhook] Skipping ${ticketKey} - status is not "${sourceStatus}"`);
+      logger.info(`Skipping ${ticketKey} - status is not "${sourceStatus}"`);
       return;
     }
 
     await transitionIssue(ticketKey, targetStatus);
   } catch (error) {
-    console.error('[Webhook] Error:', error.message);
+    logger.error({ err: error }, 'Webhook error');
   }
 });
 

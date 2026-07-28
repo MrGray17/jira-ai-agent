@@ -116,28 +116,30 @@ node index.js
 
 You should see:
 ```
-===========================================
-[Server] Jira AI Agent - Maroc Telecom
-[Server] Running on port 3000
-===========================================
-[Config] WARNING: JIRA_BASE_URL not configured in .env
+14:30:00 INFO: ===========================================
+14:30:00 INFO: Jira AI Agent - Maroc Telecom
+14:30:00 INFO: Running on port 3000
+14:30:00 INFO: ===========================================
+14:30:00 WARN: JIRA_BASE_URL not configured in .env
 ```
 
 If you see the warning, go back to Step 5 and check your `.env` file.
 
 If configured correctly, you should see:
 ```
-===========================================
-[Server] Jira AI Agent - Maroc Telecom
-[Server] Running on port 3000
-===========================================
-[Polling] Started. Interval: 300s.
-[Jira API] Searching: status = "signalé intégrateur"
-[Jira API] Found 0 ticket(s) with status "signalé intégrateur"
-[Polling] No tickets found.
+14:30:00 INFO: ===========================================
+14:30:00 INFO: Jira AI Agent - Maroc Telecom
+14:30:00 INFO: Running on port 3000
+14:30:00 INFO: ===========================================
+14:30:10 INFO: Polling started. Interval: 300s.
+14:30:10 INFO: Searching: status = "signalé intégrateur"
+14:30:10 INFO: Found 0 ticket(s) with status "signalé intégrateur"
+14:30:10 INFO: No tickets found.
 ```
 
 The tool will now search every 5 minutes automatically.
+
+Logs are also saved to `logs/YYYY-MM-DD.log` for later review.
 
 ---
 
@@ -177,7 +179,46 @@ Another program is using port 3000. Either close that program, or change `PORT=3
 
 ## How to Stop the Tool
 
+**If running with `node index.js`:**
 Press **Ctrl + C** in the Command Prompt window to stop the server.
+
+**If running with PM2 (auto-restart):**
+```
+pm2 stop jira-ai-agent
+```
+
+---
+
+## Auto-Restart (Optional - Recommended)
+
+If the server crashes, it will stop. To auto-restart on crash:
+
+1. Install PM2 globally:
+```
+npm install -g pm2
+```
+
+2. Start with PM2:
+```
+pm2 start ecosystem.config.cjs
+```
+
+3. PM2 will auto-restart the server if it crashes.
+
+**Useful PM2 commands:**
+```
+pm2 status          -- check if running
+pm2 logs            -- view live logs
+pm2 stop all        -- stop everything
+pm2 delete all      -- remove from PM2
+```
+
+To make PM2 start on Windows boot:
+```
+pm2 save
+pm2 startup
+```
+Then follow the instructions it gives you.
 
 ---
 
@@ -208,11 +249,14 @@ curl -X POST http://localhost:3000/api/poll
 |---|---|
 | `index.js` | Main server - starts everything |
 | `.env` | Configuration - your credentials go here |
+| `ecosystem.config.cjs` | PM2 config for auto-restart |
+| `src/logger.js` | Logging to console + file |
 | `src/services/jira.js` | Connects to Jira API |
 | `src/services/polling.js` | Searches for tickets every 5 minutes |
 | `src/routes/webhooks.js` | Webhook endpoint (for future use) |
 | `src/middleware/auth.js` | Webhook signature verification |
 | `src/middleware/cors.js` | Cross-origin request handling |
+| `logs/` | Log files (created automatically) |
 | `SUPERVISOR_SETUP.md` | This file |
 
 ---

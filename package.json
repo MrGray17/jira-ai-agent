@@ -4,7 +4,10 @@
   "description": "Jira ticket transition automation for Maroc Telecom",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "pm2:start": "pm2 start ecosystem.config.cjs",
+    "pm2:stop": "pm2 stop jira-ai-agent",
+    "pm2:logs": "pm2 logs jira-ai-agent"
   },
   "keywords": [
     "jira",
@@ -15,6 +18,8 @@
   "type": "module",
   "dependencies": {
     "dotenv": "^17.4.2",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "pino": "^9.0.0",
+    "pino-pretty": "^13.0.0"
   }
 }
