@@ -19,7 +19,7 @@ router.post('/webhooks/jira', verifyJiraSignature, async (req, res) => {
     const ticketKey = payload.issue.key;
     const summary = payload.issue.fields.summary;
     const currentStatus = payload.issue.fields.status.name;
-    const sourceStatus = process.env.JIRA_SOURCE_STATUS || 'signalé intégrateur';
+    const sourceStatus = process.env.JIRA_SOURCE_STATUS || 'Signalé Intégrateur';
     const targetStatus = process.env.JIRA_TARGET_STATUS || 'En Analyse';
 
     logger.info(`${ticketKey} | Status: ${currentStatus} | ${summary}`);

@@ -1,7 +1,7 @@
 # Jira AI Agent - Supervisor Setup Guide
 
 ## What This Does
-This tool connects to Maroc Telecom's Jira, searches for tickets with status "signalé intégrateur", and automatically moves them to "En Analyse" every 5 minutes.
+This tool connects to Maroc Telecom's Jira, searches for tickets with status "Signalé Intégrateur", and automatically moves them to "En Analyse" every 5 minutes.
 
 ---
 
@@ -134,8 +134,8 @@ If configured correctly, you should see:
 14:30:00 INFO: Running on port 3000
 14:30:00 INFO: ===========================================
 14:30:10 INFO: Polling started. Interval: 300s.
-14:30:10 INFO: Searching: status = "signalé intégrateur"
-14:30:10 INFO: Found 0 ticket(s) with status "signalé intégrateur"
+14:30:10 INFO: Searching: status = "Signalé Intégrateur"
+14:30:10 INFO: Found 0 ticket(s) with status "Signalé Intégrateur"
 14:30:10 INFO: No tickets found.
 ```
 
@@ -271,7 +271,7 @@ curl -X POST http://localhost:3000/api/poll
 | `JIRA_BASE_URL` | (required) | Your Jira DC URL |
 | `JIRA_DATA_CENTER_PAT` | (required) | Your Personal Access Token |
 | `JIRA_POLL_INTERVAL` | 300000 | How often to search (ms). 300000 = 5 min |
-| `JIRA_SOURCE_STATUS` | signalé intégrateur | Status to search for |
+| `JIRA_SOURCE_STATUS` | Signalé Intégrateur | Status to search for |
 | `JIRA_TARGET_STATUS` | En Analyse | Status to move tickets to |
 | `NODE_TLS_REJECT_UNAUTHORIZED` | (commented out) | Uncomment for HTTPS with self-signed cert |
 | `JIRA_WEBHOOK_SECRET` | (not needed) | Only for webhook security |

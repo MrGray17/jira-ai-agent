@@ -13,7 +13,7 @@ export async function pollOnce() {
     return;
   }
 
-  const sourceStatus = process.env.JIRA_SOURCE_STATUS || 'signalé intégrateur';
+  const sourceStatus = process.env.JIRA_SOURCE_STATUS || 'Signalé Intégrateur';
   const targetStatus = process.env.JIRA_TARGET_STATUS || 'En Analyse';
 
   isPolling = true;
@@ -91,7 +91,7 @@ export function getPollingStatus() {
     isPolling,
     lastPollTime,
     intervalMs: parseInt(process.env.JIRA_POLL_INTERVAL) || DEFAULT_INTERVAL,
-    sourceStatus: process.env.JIRA_SOURCE_STATUS || 'signalé intégrateur',
+    sourceStatus: process.env.JIRA_SOURCE_STATUS || 'Signalé Intégrateur',
     targetStatus: process.env.JIRA_TARGET_STATUS || 'En Analyse',
   };
 }

@@ -4,7 +4,7 @@ Jira ticket transition automation for Maroc Telecom.
 
 ## What It Does
 
-Polls Jira Data Center every 5 minutes for tickets with status "signalé intégrateur" and automatically transitions them to "En Analyse".
+Polls Jira Data Center every 5 minutes for tickets with status "Signalé Intégrateur" and automatically transitions them to "En Analyse".
 
 ## Quick Start
 
@@ -25,7 +25,7 @@ node index.js
 
 ```
 Every 5 minutes:
-  1. Search Jira for tickets with status "signalé intégrateur"
+  1. Search Jira for tickets with status "Signalé Intégrateur"
   2. For each ticket found:
      - Log the ticket key and summary
      - Execute transition to "En Analyse"
