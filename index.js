@@ -24,11 +24,16 @@ app.use(webhookRoutes);
 // Manual poll trigger
 app.post('/api/poll', async (req, res) => {
   try {
-    await pollOnce();
-    res.json({ status: 'completed', ...getPollingStatus() });
+    const result = await pollOnce();
+    res.json({ result, polling: getPollingStatus() });
   } catch (err) {
     logger.error({ err }, 'Manual poll failed');
-    res.status(500).json({ status: 'error', error: err.message });
+    res.status(500).json({
+      status: 'error',
+      operation: err.operation || 'poll',
+      jiraStatus: err.status || null,
+      error: err.message,
+    });
   }
 });
 

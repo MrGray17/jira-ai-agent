@@ -2,6 +2,9 @@
 
 Jira ticket transition automation for Maroc Telecom.
 
+Target environment: Jira Data Center 9.12.14 / Jira Service Management 5.12.14
+at `https://jira.iamdg.net.ma`. The integration uses Jira's REST API v2.
+
 ## What It Does
 
 Polls Jira Data Center every 5 minutes for tickets with status "Signalé Intégrateur" and automatically transitions them to "En Analyse".
@@ -16,6 +19,10 @@ npm install
 ```
 
 Then configure `.env` with your Jira credentials (see `SUPERVISOR_SETUP.md`).
+
+For Monday's first connection, start safely with `DRY_RUN=true`, confirm the
+returned ticket keys, and only then set `DRY_RUN=false`. Set
+`JIRA_PROJECT_KEY` so the search cannot affect unrelated projects.
 
 ```bash
 node index.js
@@ -43,6 +50,18 @@ Every 5 minutes:
 ## Configuration
 
 See `.env.example` or `SUPERVISOR_SETUP.md` for all options.
+
+- `POLLING_ENABLED` controls automatic background polling. Manual
+  `POST /api/poll` remains available when it is false.
+- `DRY_RUN` searches and reports matches without changing Jira.
+- `JIRA_PROJECT_KEY` adds a project restriction to the status search.
+- `JIRA_JQL` optionally replaces the generated query completely and takes
+  precedence over the project and source-status settings.
+
+The manual poll response reports how many tickets were found, transitioned, or
+failed, plus a per-ticket result. A successful search with no matches returns
+`found: 0`; Jira configuration, authentication, HTTP, and network failures
+return an error instead of looking like an empty search.
 
 ## Documentation
 

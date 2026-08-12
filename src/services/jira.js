@@ -4,6 +4,27 @@ const FETCH_TIMEOUT = 30000;
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 5000;
 
+export class JiraError extends Error {
+  constructor(message, { operation, status = null } = {}) {
+    super(message);
+    this.name = 'JiraError';
+    this.operation = operation;
+    this.status = status;
+  }
+}
+
+function requireConfig(name, placeholder) {
+  const value = process.env[name];
+  if (!value || value.includes(placeholder)) {
+    throw new JiraError(`${name} is not configured`, { operation: 'configuration' });
+  }
+  return value;
+}
+
+function escapeJqlValue(value) {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 function getAuthHeaders() {
   return {
     Authorization: `Bearer ${process.env.JIRA_DATA_CENTER_PAT}`,
@@ -43,20 +64,15 @@ async function fetchWithRetry(url, options = {}, retries = MAX_RETRIES) {
 }
 
 export async function searchByStatus(statusName) {
-  const baseUrl = process.env.JIRA_BASE_URL;
-  const pat = process.env.JIRA_DATA_CENTER_PAT;
+  const baseUrl = requireConfig('JIRA_BASE_URL', 'YOUR_JIRA_DC_URL_HERE').replace(/\/$/, '');
+  requireConfig('JIRA_DATA_CENTER_PAT', 'YOUR_PERSONAL_ACCESS_TOKEN_HERE');
 
-  if (!baseUrl || baseUrl.includes('YOUR_JIRA_DC_URL_HERE')) {
-    logger.error('JIRA_BASE_URL not configured in .env');
-    return [];
-  }
-
-  if (!pat || pat.includes('YOUR_PERSONAL_ACCESS_TOKEN_HERE')) {
-    logger.error('JIRA_DATA_CENTER_PAT not configured in .env');
-    return [];
-  }
-
-  const jql = `status = "${statusName}"`;
+  const customJql = process.env.JIRA_JQL?.trim();
+  const project = process.env.JIRA_PROJECT_KEY?.trim();
+  const statusJql = `status = "${escapeJqlValue(statusName)}"`;
+  const jql = customJql || (project
+    ? `project = "${escapeJqlValue(project)}" AND ${statusJql}`
+    : statusJql);
   const url = `${baseUrl}/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=summary,status`;
 
   logger.info(`Searching: ${jql}`);
@@ -72,7 +88,10 @@ export async function searchByStatus(statusName) {
       if (response.status === 403) logger.error('FORBIDDEN - Account lacks search permissions');
       if (response.status === 404) logger.error('NOT FOUND - Check URL, is VPN connected?');
 
-      return [];
+      throw new JiraError(`Jira search failed (${response.status}): ${body.substring(0, 300)}`, {
+        operation: 'search',
+        status: response.status,
+      });
     }
 
     const data = await response.json();
@@ -80,17 +99,14 @@ export async function searchByStatus(statusName) {
     return data.issues || [];
   } catch (err) {
     logger.error({ err }, 'Search error');
-    return [];
+    if (err instanceof JiraError) throw err;
+    throw new JiraError(`Jira search request failed: ${err.message}`, { operation: 'search' });
   }
 }
 
 export async function transitionIssue(issueKey, targetStatus) {
-  const baseUrl = process.env.JIRA_BASE_URL;
-
-  if (!baseUrl || baseUrl.includes('YOUR_JIRA_DC_URL_HERE')) {
-    logger.error('JIRA_BASE_URL not configured');
-    return false;
-  }
+  const baseUrl = requireConfig('JIRA_BASE_URL', 'YOUR_JIRA_DC_URL_HERE').replace(/\/$/, '');
+  requireConfig('JIRA_DATA_CENTER_PAT', 'YOUR_PERSONAL_ACCESS_TOKEN_HERE');
 
   const transitionsUrl = `${baseUrl}/rest/api/2/issue/${issueKey}/transitions`;
 
@@ -100,7 +116,14 @@ export async function transitionIssue(issueKey, targetStatus) {
     const schemaResponse = await fetchWithRetry(transitionsUrl, { headers: getAuthHeaders() });
 
     if (!schemaResponse.ok) {
-      throw new Error(`Failed fetching transitions: ${schemaResponse.status}`);
+      const body = await schemaResponse.text();
+      return {
+        issueKey,
+        success: false,
+        reason: 'transitions-fetch-failed',
+        status: schemaResponse.status,
+        message: body.substring(0, 300),
+      };
     }
 
     const schemaData = await schemaResponse.json();
@@ -108,7 +131,7 @@ export async function transitionIssue(issueKey, targetStatus) {
 
     if (transitions.length === 0) {
       logger.info(`No transitions available for ${issueKey}`);
-      return false;
+      return { issueKey, success: false, reason: 'no-transitions', message: 'No transitions are available' };
     }
 
     logger.info(`Available: ${transitions.map((t) => `"${t.name}"`).join(', ')}`);
@@ -121,7 +144,13 @@ export async function transitionIssue(issueKey, targetStatus) {
     if (!targetTransition) {
       logger.error(`Transition "${targetStatus}" NOT FOUND for ${issueKey}`);
       logger.error(`Available: ${transitions.map((t) => t.name).join(', ')}`);
-      return false;
+      return {
+        issueKey,
+        success: false,
+        reason: 'transition-not-found',
+        message: `Transition "${targetStatus}" was not found`,
+        availableTransitions: transitions.map((t) => t.name),
+      };
     }
 
     logger.info(`Executing transition "${targetTransition.name}" (id:${targetTransition.id})...`);
@@ -134,14 +163,20 @@ export async function transitionIssue(issueKey, targetStatus) {
 
     if (transitionResponse.ok || transitionResponse.status === 204) {
       logger.info(`SUCCESS: ${issueKey} moved to "${targetStatus}"`);
-      return true;
+      return { issueKey, success: true, transition: targetTransition.name };
     } else {
       const body = await transitionResponse.text();
       logger.error(`Transition rejected: ${transitionResponse.status} - ${body}`);
-      return false;
+      return {
+        issueKey,
+        success: false,
+        reason: 'transition-rejected',
+        status: transitionResponse.status,
+        message: body.substring(0, 300),
+      };
     }
   } catch (err) {
     logger.error({ err }, `Error for ${issueKey}`);
-    return false;
+    return { issueKey, success: false, reason: 'request-failed', message: err.message };
   }
 }

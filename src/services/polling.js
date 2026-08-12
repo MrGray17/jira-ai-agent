@@ -6,11 +6,17 @@ const DEFAULT_INTERVAL = 5 * 60 * 1000;
 let isPolling = false;
 let lastPollTime = null;
 let pollIntervalId = null;
+let lastPollResult = null;
+
+function envFlag(name, defaultValue = false) {
+  const value = process.env[name];
+  return value == null ? defaultValue : value.toLowerCase() === 'true';
+}
 
 export async function pollOnce() {
   if (isPolling) {
     logger.info('Skipping - previous poll still in progress');
-    return;
+    return { status: 'skipped', reason: 'poll-in-progress' };
   }
 
   const sourceStatus = process.env.JIRA_SOURCE_STATUS || 'Signalé Intégrateur';
@@ -24,9 +30,19 @@ export async function pollOnce() {
   try {
     const tickets = await searchByStatus(sourceStatus);
 
+    const result = {
+      status: 'completed',
+      dryRun: envFlag('DRY_RUN'),
+      found: tickets.length,
+      transitioned: 0,
+      failed: 0,
+      tickets: [],
+    };
+
     if (tickets.length === 0) {
       logger.info('No tickets found.');
-      return;
+      lastPollResult = result;
+      return result;
     }
 
     logger.info(`Found ${tickets.length} ticket(s).`);
@@ -36,12 +52,31 @@ export async function pollOnce() {
       const summary = ticket.fields.summary;
       logger.info(`${ticketKey}: ${summary}`);
 
-      await transitionIssue(ticketKey, targetStatus);
+      if (result.dryRun) {
+        logger.info(`[DRY RUN] Would transition ${ticketKey} to "${targetStatus}"`);
+        result.tickets.push({ issueKey: ticketKey, success: true, dryRun: true });
+        continue;
+      }
+
+      const transition = await transitionIssue(ticketKey, targetStatus);
+      result.tickets.push(transition);
+      if (transition.success) result.transitioned += 1;
+      else result.failed += 1;
     }
 
+    if (result.failed > 0) result.status = 'partial';
     logger.info('Done.');
+    lastPollResult = result;
+    return result;
   } catch (err) {
     logger.error({ err }, 'Error during poll');
+    lastPollResult = {
+      status: 'error',
+      operation: err.operation || 'poll',
+      httpStatus: err.status || null,
+      error: err.message,
+    };
+    throw err;
   } finally {
     isPolling = false;
   }
@@ -49,6 +84,11 @@ export async function pollOnce() {
 
 export function startPolling(intervalMs) {
   const baseInterval = intervalMs || parseInt(process.env.JIRA_POLL_INTERVAL) || DEFAULT_INTERVAL;
+
+  if (!envFlag('POLLING_ENABLED', true)) {
+    logger.info('Automatic polling is disabled (POLLING_ENABLED=false).');
+    return false;
+  }
 
   if (pollIntervalId) {
     clearInterval(pollIntervalId);
@@ -76,6 +116,7 @@ export function startPolling(intervalMs) {
 
   // Schedule recurring polls
   scheduleNext();
+  return true;
 }
 
 export function stopPolling() {
@@ -89,9 +130,14 @@ export function stopPolling() {
 export function getPollingStatus() {
   return {
     isPolling,
+    enabled: envFlag('POLLING_ENABLED', true),
+    dryRun: envFlag('DRY_RUN'),
     lastPollTime,
+    lastPollResult,
     intervalMs: parseInt(process.env.JIRA_POLL_INTERVAL) || DEFAULT_INTERVAL,
     sourceStatus: process.env.JIRA_SOURCE_STATUS || 'Signalé Intégrateur',
     targetStatus: process.env.JIRA_TARGET_STATUS || 'En Analyse',
+    projectKey: process.env.JIRA_PROJECT_KEY || null,
+    customJqlConfigured: Boolean(process.env.JIRA_JQL?.trim()),
   };
 }
