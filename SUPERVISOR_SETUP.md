@@ -1,277 +1,403 @@
-# Jira AI Agent - Supervisor Setup Guide
+# Jira AI Agent — Supervisor Setup and Monday Test Guide
 
-## What This Does
-This tool connects to Maroc Telecom's Jira, searches for tickets with status "Signalé Intégrateur", and automatically moves them to "En Analyse" every 5 minutes.
+## Purpose
 
----
+This service connects to Jira Data Center, finds tickets in the configured
+source status, and transitions them to the configured target status.
 
-## Prerequisites
+Target environment:
 
-### 1. Install Node.js (Required)
+- Jira Data Center 9.12.14
+- Jira Service Management 5.12.14
+- Jira URL: `https://jira.iamdg.net.ma`
+- Default source status: `Signalé Intégrateur`
+- Default target transition: `En Analyse`
 
-Node.js is the runtime that runs this project.
-
-1. Go to **https://nodejs.org**
-2. Download the **LTS** version (绿色 button, recommended for most users)
-3. Run the downloaded installer
-4. Click **Next** through all screens, accept the license agreement
-5. Make sure **"Add to PATH"** is checked (it is by default)
-6. Click **Install**, then **Finish**
-
-**Verify installation:**
-1. Open **Command Prompt** (search "cmd" in Windows Start menu)
-2. Type: `node --version`
-3. You should see something like `v22.x.x` — if you see this, Node.js is installed correctly
-
-> **IMPORTANT:** You need Node.js version 18 or higher. If you see a version lower than 18, download a newer version from nodejs.org.
+The first test must use dry-run mode. Dry run searches Jira and reports the
+matching ticket keys without changing any ticket.
 
 ---
 
-### 2. Install Git (Required)
+## Information to Confirm Before the Test
 
-Git is needed to download the project code.
+Ask the Jira administrator or project supervisor for:
 
-1. Go to **https://git-scm.com/download/win**
-2. Download and run the installer
-3. Click **Next** through all screens with default options
-4. Click **Install**, then **Finish**
+1. The Jira project key, for example `GRC`.
+2. A Jira Personal Access Token (PAT) belonging to a test account.
+3. Confirmation that the account can browse the project and transition issues.
+4. One designated test ticket in the `Signalé Intégrateur` status.
+5. VPN or internal-network access to `https://jira.iamdg.net.ma`.
 
-**Verify installation:**
-1. Open **Command Prompt**
-2. Type: `git --version`
-3. You should see something like `git version 2.x.x`
+Do not send the PAT by email or paste it into tickets, screenshots, chat, or
+logs. The PAT belongs only in the local `.env` file.
 
 ---
 
-## Setup Steps
+## 1. Install the Prerequisites
 
-### Step 1: Connect to VPN
-Make sure you are connected to **Maroc Telecom's VPN** before proceeding.
+### Node.js
 
-### Step 2: Download the Project
+1. Download the current LTS version from <https://nodejs.org>.
+2. Run the installer with the default options.
+3. Open Command Prompt and verify the installation:
 
-Open **Command Prompt** and run these commands one by one:
-
+```text
+node --version
 ```
+
+Node.js 18 or newer is required.
+
+### Git
+
+1. Download Git from <https://git-scm.com/download/win>.
+2. Run the installer with the default options.
+3. Verify the installation:
+
+```text
+git --version
+```
+
+---
+
+## 2. Connect to the Company Network
+
+1. Connect to the required VPN or use a machine on the internal network.
+2. Open `https://jira.iamdg.net.ma` in a browser.
+3. Log in and confirm that the intended Jira project is visible.
+
+Do not continue if the Jira page cannot be reached.
+
+---
+
+## 3. Download the Correct Branch
+
+Open Command Prompt and run:
+
+```text
 git clone https://github.com/MrGray17/jira-ai-agent.git
 cd jira-ai-agent
 git checkout feature/polling-transition
 npm install
 ```
 
-This will download the project and install all required packages. Wait for it to finish (may take 1-2 minutes).
+If the repository already exists locally, update it instead:
 
-### Step 3: Get Your Jira Personal Access Token
-
-1. Open your browser, go to **Maroc Telecom's Jira** (make sure VPN is connected)
-2. Click your **profile picture** (top right corner) -> **Profile**
-3. On the left sidebar, click **"Personal Access Tokens"**
-4. Click **"Create token"**
-5. Give it a name like `ai-agent`
-6. Click **"Create"**
-7. **COPY the token immediately** — you will NOT see it again
-8. Save it somewhere safe (like a text file temporarily)
-
-> **Note:** A PAT is just a way for the program to log into Jira on your behalf. It's safe and can be revoked anytime from the same page.
-
-### Step 4: Get Your Jira URL
-
-1. Open your browser, go to Maroc Telecom's Jira
-2. Look at the address bar — copy the URL up to the domain
-3. It should look like one of these:
-   - `http://jira.yourcompany.com`
-   - `https://jira.local`
-   - `http://192.168.x.x/jira`
-
-**Do NOT include** anything after the domain (like `/login.jsp` or `/secure/Dashboard.jspa`).
-
-### Step 5: Configure the Project
-
-1. Open the project folder (where you ran `npm install`)
-2. Find the file called **`.env.example`**
-3. Right-click -> **Copy**, then **Paste** — you now have a copy called `.env.example - Copy`
-4. Rename it to **`.env`** (remove the `.example` part)
-5. Right-click `.env` -> **Open with** -> **Notepad**
-6. Replace the placeholder values:
-
-```
-JIRA_BASE_URL=http://YOUR_JIRA_DC_URL_HERE
-JIRA_DATA_CENTER_PAT=YOUR_PERSONAL_ACCESS_TOKEN_HERE
-```
-
-Replace with your actual values:
-```
-JIRA_BASE_URL=http://jira.yourcompany.com
-JIRA_DATA_CENTER_PAT=ATATT3xFfGF0...your...actual...token...here
-```
-
-7. **Save** the file (Ctrl+S)
-
-### Step 6: Run the Tool
-
-In Command Prompt, navigate to the project folder and run:
-
-```
+```text
 cd jira-ai-agent
+git checkout feature/polling-transition
+git pull
+npm install
+```
+
+---
+
+## 4. Create a Jira Personal Access Token
+
+The exact menu labels can depend on Jira configuration.
+
+1. Open Jira and select the user profile.
+2. Open **Personal Access Tokens**.
+3. Select **Create token**.
+4. Name it something clear, such as `jira-ai-agent-test`.
+5. Use a short expiry date appropriate for the test.
+6. Copy the token immediately; Jira will not display it again.
+
+The account needs permission to:
+
+- browse the selected project;
+- search its issues;
+- view available workflow transitions;
+- execute the intended transition.
+
+---
+
+## 5. Create the Configuration File
+
+1. Copy `.env.example` in the project folder.
+2. Rename the copy to `.env`.
+3. Open `.env` in a text editor.
+4. Configure the initial safe test as follows:
+
+```env
+PORT=3000
+NODE_ENV=development
+
+JIRA_BASE_URL=https://jira.iamdg.net.ma
+JIRA_DATA_CENTER_PAT=PASTE_THE_TEST_ACCOUNT_PAT_HERE
+
+POLLING_ENABLED=false
+DRY_RUN=true
+JIRA_POLL_INTERVAL=300000
+
+JIRA_PROJECT_KEY=REPLACE_WITH_THE_REAL_PROJECT_KEY
+JIRA_SOURCE_STATUS=Signalé Intégrateur
+JIRA_TARGET_STATUS=En Analyse
+```
+
+Important:
+
+- Keep `POLLING_ENABLED=false` during the controlled tests.
+- Keep `DRY_RUN=true` until the returned ticket keys have been checked.
+- `JIRA_PROJECT_KEY` must contain the real project key, not the project name.
+- Do not add quotation marks around normal `.env` values.
+- Leave `JIRA_JQL` unset unless a Jira specialist supplies a custom query.
+
+For a more restrictive test, an administrator can set a custom query such as:
+
+```env
+JIRA_JQL=project = "GRC" AND key = "GRC-123" AND status = "Signalé Intégrateur"
+```
+
+When `JIRA_JQL` is set, it completely replaces the generated project/status
+query.
+
+---
+
+## 6. Start the Service Safely
+
+From the project folder, run:
+
+```text
 node index.js
 ```
 
-You should see:
-```
-14:30:00 INFO: ===========================================
-14:30:00 INFO: Jira AI Agent - Maroc Telecom
-14:30:00 INFO: Running on port 3000
-14:30:00 INFO: ===========================================
-14:30:00 WARN: JIRA_BASE_URL not configured in .env
-```
+Expected startup messages include:
 
-If you see the warning, go back to Step 5 and check your `.env` file.
-
-If configured correctly, you should see:
-```
-14:30:00 INFO: ===========================================
-14:30:00 INFO: Jira AI Agent - Maroc Telecom
-14:30:00 INFO: Running on port 3000
-14:30:00 INFO: ===========================================
-14:30:10 INFO: Polling started. Interval: 300s.
-14:30:10 INFO: Searching: status = "Signalé Intégrateur"
-14:30:10 INFO: Found 0 ticket(s) with status "Signalé Intégrateur"
-14:30:10 INFO: No tickets found.
+```text
+Jira AI Agent - Maroc Telecom
+Running on port 3000
+Automatic polling is disabled (POLLING_ENABLED=false).
 ```
 
-The tool will now search every 5 minutes automatically.
+The service is now running, but it will not contact Jira automatically.
 
-Logs are also saved to `logs/YYYY-MM-DD.log` for later review.
+Leave this Command Prompt window open. Use a second Command Prompt window for
+the following checks.
+
+---
+
+## 7. Check the Service Status
+
+Run:
+
+```text
+curl http://localhost:3000/api/polling-status
+```
+
+Confirm that the response shows:
+
+```json
+{
+  "isPolling": false,
+  "enabled": false,
+  "dryRun": true
+}
+```
+
+The response contains additional configuration and last-result fields; that is
+normal.
+
+---
+
+## 8. Run the First Dry Poll
+
+Run one manual poll:
+
+```text
+curl -X POST http://localhost:3000/api/poll
+```
+
+### Successful search with no matching tickets
+
+The result reports:
+
+```json
+{
+  "status": "completed",
+  "dryRun": true,
+  "found": 0,
+  "transitioned": 0,
+  "failed": 0
+}
+```
+
+This means Jira was reached successfully, but the query matched no tickets.
+It is different from a network, authentication, or Jira error.
+
+### Successful search with a matching ticket
+
+The result reports the number found and includes ticket entries marked
+`"dryRun": true`. Confirm every returned key with the supervisor. No ticket is
+changed in this mode.
+
+### Error response
+
+An error response identifies the operation and message. Do not disable dry run
+to work around an error. Use the troubleshooting section below.
+
+---
+
+## 9. Run One Controlled Real Transition
+
+Only continue after the supervisor confirms that the dry-run query returns the
+correct designated test ticket and no unrelated tickets.
+
+1. Stop the service with **Ctrl+C**.
+2. Preferably set `JIRA_JQL` to the single approved ticket key.
+3. Change only this setting:
+
+```env
+DRY_RUN=false
+```
+
+4. Keep automatic polling disabled:
+
+```env
+POLLING_ENABLED=false
+```
+
+5. Restart the service:
+
+```text
+node index.js
+```
+
+6. Trigger one manual poll:
+
+```text
+curl -X POST http://localhost:3000/api/poll
+```
+
+7. Verify in the Jira browser that the test ticket reached `En Analyse`.
+8. Review the response:
+   - `transitioned: 1` means the transition succeeded.
+   - `failed: 1` means the ticket was found but could not be transitioned.
+   - `status: "partial"` means at least one matched ticket failed.
+
+If Jira rejects the transition, restore `DRY_RUN=true` before investigating.
+
+---
+
+## 10. Enable Automatic Polling
+
+Only enable automation after the controlled transition succeeds and the
+supervisor approves it.
+
+1. Stop the service with **Ctrl+C**.
+2. Remove any single-ticket test `JIRA_JQL`, or replace it with the approved
+   production query.
+3. Confirm that `JIRA_PROJECT_KEY` is still set.
+4. Configure:
+
+```env
+POLLING_ENABLED=true
+DRY_RUN=false
+JIRA_POLL_INTERVAL=300000
+```
+
+5. Start the service again:
+
+```text
+node index.js
+```
+
+The first automatic poll runs after approximately 10 seconds. Later polls retain
+the existing randomized timing around the five-minute base interval.
 
 ---
 
 ## Troubleshooting
 
-### "node is not recognized"
-Node.js is not installed or not in PATH. Reinstall Node.js and make sure "Add to PATH" is checked.
+### Jira cannot be reached
 
-### "git is not recognized"
-Git is not installed. Install from https://git-scm.com/download/win
+- Confirm the VPN or internal network connection.
+- Open `https://jira.iamdg.net.ma` in the same machine's browser.
+- Confirm that `JIRA_BASE_URL` contains only the base URL and no Jira page path.
 
-### "AUTH FAILED" in logs
-Your PAT token is wrong or expired. Go back to Step 3 and create a new token.
+### Authentication failure (HTTP 401)
 
-### "NOT FOUND" in logs
-Your Jira URL is wrong. Check the address in your browser. Also make sure VPN is connected.
+- Confirm that the PAT was copied completely.
+- Check whether it expired or was revoked.
+- Create a replacement PAT if necessary.
 
-### "FORBIDDEN" in logs
-Your account doesn't have permission to search or transition issues. Ask your Jira administrator.
+### Forbidden (HTTP 403)
 
-### "No transitions available" or "Transition NOT FOUND"
-The transition name "En Analyse" doesn't exist in the workflow. The logs will show what transitions are available. Update `JIRA_TARGET_STATUS` in `.env` to match one of them.
+The account lacks a required project or workflow permission. Ask the Jira
+administrator to confirm browse, search, and transition permissions.
 
-### VPN not connected
-Make sure you're connected to Maroc Telecom VPN FIRST, then start the tool.
+### Successful search returns `found: 0`
 
-### "UNABLE_TO_VERIFY_LEAF_SIGNATURE" or "SELF_SIGNED_CERT_IN_CHAIN" error
-Your Jira uses HTTPS with an internal certificate. Uncomment this line in `.env`:
-```
-NODE_TLS_REJECT_UNAUTHORIZED=0
-```
+This is not a connection error. Check:
 
-### Port 3000 already in use
-Another program is using port 3000. Either close that program, or change `PORT=3000` in `.env` to another number like `PORT=3001`.
+- the real project key;
+- the spelling and accents in `Signalé Intégrateur`;
+- whether the test ticket currently has that status;
+- whether a custom `JIRA_JQL` is overriding the normal query;
+- whether the PAT account can see the ticket.
 
----
+### `transition-not-found`
 
-## How to Stop the Tool
+`En Analyse` must be an available workflow transition from the ticket's current
+status. The visible destination status and transition name are not always the
+same. Use one of the available transition names reported by the service, then
+update `JIRA_TARGET_STATUS` after confirmation from the Jira administrator.
 
-**If running with `node index.js`:**
-Press **Ctrl + C** in the Command Prompt window to stop the server.
+### `no-transitions`
 
-**If running with PM2 (auto-restart):**
-```
-pm2 stop jira-ai-agent
-```
+The current Jira user cannot perform any transition on that ticket, or the
+workflow has no valid outgoing transition from its current state.
 
----
+### Jira requires extra fields
 
-## Auto-Restart (Optional - Recommended)
+Some workflows require a comment, resolution, assignee, or other field during a
+transition. This simple version does not submit extra transition fields. Ask the
+Jira administrator which fields are required before changing the code.
 
-If the server crashes, it will stop. To auto-restart on crash:
+### Certificate error
 
-1. Install PM2 globally:
-```
-npm install -g pm2
-```
+The preferred fix is to install or configure the organization's trusted CA
+certificate for Node.js. `NODE_TLS_REJECT_UNAUTHORIZED=0` disables certificate
+verification and should only be used temporarily if the organization's security
+owner explicitly approves it.
 
-2. Start with PM2:
-```
-pm2 start ecosystem.config.cjs
-```
+### Port 3000 is already in use
 
-3. PM2 will auto-restart the server if it crashes.
-
-**Useful PM2 commands:**
-```
-pm2 status          -- check if running
-pm2 logs            -- view live logs
-pm2 stop all        -- stop everything
-pm2 delete all      -- remove from PM2
-```
-
-To make PM2 start on Windows boot:
-```
-pm2 save
-pm2 startup
-```
-Then follow the instructions it gives you.
+Change `PORT=3000` in `.env` to an unused port, such as `PORT=3001`, and use the
+same port in the status and poll URLs.
 
 ---
 
-## Quick Test (Optional)
+## Stopping the Service
 
-After setup, you can manually trigger a search by opening this URL in your browser:
-```
-http://localhost:3000/api/polling-status
-```
+When running with `node index.js`, press **Ctrl+C** in its Command Prompt window.
 
-Or use Command Prompt:
-```
-curl http://localhost:3000/api/polling-status
-```
-
-To manually trigger a poll:
-```
-curl -X POST http://localhost:3000/api/poll
-```
-
-> **Note:** `curl` might not be available on older Windows. If it doesn't work, just wait for the automatic 5-minute poll.
+Do not configure PM2 or automatic startup until the manual dry run and controlled
+real transition have both succeeded.
 
 ---
 
-## Files in the Project
+## Configuration Reference
 
-| File | Purpose |
-|---|---|
-| `index.js` | Main server - starts everything |
-| `.env` | Configuration - your credentials go here |
-| `ecosystem.config.cjs` | PM2 config for auto-restart |
-| `src/logger.js` | Logging to console + file |
-| `src/services/jira.js` | Connects to Jira API |
-| `src/services/polling.js` | Searches for tickets every 5 minutes |
-| `src/routes/webhooks.js` | Webhook endpoint (for future use) |
-| `src/middleware/auth.js` | Webhook signature verification |
-| `src/middleware/cors.js` | Cross-origin request handling |
-| `logs/` | Log files (created automatically) |
-| `SUPERVISOR_SETUP.md` | This file |
+| Setting | Initial test value | Purpose |
+|---|---:|---|
+| `PORT` | `3000` | Local HTTP port |
+| `JIRA_BASE_URL` | `https://jira.iamdg.net.ma` | Jira Data Center base URL |
+| `JIRA_DATA_CENTER_PAT` | required | Jira test-account token |
+| `POLLING_ENABLED` | `false` | Enables automatic background polling |
+| `DRY_RUN` | `true` | Prevents Jira transitions while testing |
+| `JIRA_POLL_INTERVAL` | `300000` | Five-minute base polling interval |
+| `JIRA_PROJECT_KEY` | required | Restricts the generated query to one project |
+| `JIRA_JQL` | unset | Optional complete override of the generated JQL |
+| `JIRA_SOURCE_STATUS` | `Signalé Intégrateur` | Status searched by generated JQL |
+| `JIRA_TARGET_STATUS` | `En Analyse` | Workflow transition to execute |
 
----
+## Monday Approval Checklist
 
-## Configuration Options (.env)
-
-| Setting | Default | Description |
-|---|---|---|
-| `PORT` | 3000 | Server port |
-| `JIRA_BASE_URL` | (required) | Your Jira DC URL |
-| `JIRA_DATA_CENTER_PAT` | (required) | Your Personal Access Token |
-| `JIRA_POLL_INTERVAL` | 300000 | How often to search (ms). 300000 = 5 min |
-| `JIRA_SOURCE_STATUS` | Signalé Intégrateur | Status to search for |
-| `JIRA_TARGET_STATUS` | En Analyse | Status to move tickets to |
-| `NODE_TLS_REJECT_UNAUTHORIZED` | (commented out) | Uncomment for HTTPS with self-signed cert |
-| `JIRA_WEBHOOK_SECRET` | (not needed) | Only for webhook security |
+- [ ] Jira opens from the test machine.
+- [ ] The project key and designated test ticket are confirmed.
+- [ ] The PAT account has the required permissions.
+- [ ] Automatic polling is disabled for the initial tests.
+- [ ] Dry run returns only the expected ticket.
+- [ ] One manually triggered real transition succeeds.
+- [ ] The result is verified directly in Jira.
+- [ ] The supervisor approves the production JQL and automatic polling.
