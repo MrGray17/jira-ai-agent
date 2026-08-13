@@ -110,7 +110,11 @@ If the Personal Access Tokens menu does not exist, use Option B instead.
 ### Option B: Username and Password
 
 Use the username and password of the approved Jira test account. This is the
-fallback when the Jira instance does not support Personal Access Tokens.
+fallback when the Jira instance does not support Personal Access Tokens. Ask
+the Jira administrator to confirm that REST Basic authentication is enabled.
+An SSO-only browser account may not have a password that the REST API accepts;
+in that case, request an approved local/service account or another supported
+authentication method.
 
 The account needs permission to:
 
@@ -154,7 +158,9 @@ Important:
 
 - Keep `POLLING_ENABLED=false` during the controlled tests.
 - Keep `DRY_RUN=true` until the returned ticket keys have been checked.
-- `JIRA_PROJECT_KEY` must contain the real project key, not the project name.
+- `JIRA_PROJECT_KEY` is recommended for safety. If used, it must contain the
+  real project key, not the project name. Leave it empty only when every
+  matching ticket visible to the account is intentionally in scope.
 - Do not add quotation marks around normal `.env` values.
 - Leave `JIRA_JQL` unset unless a Jira specialist supplies a custom query.
 
@@ -302,7 +308,9 @@ supervisor approves it.
 1. Stop the service with **Ctrl+C**.
 2. Remove any single-ticket test `JIRA_JQL`, or replace it with the approved
    production query.
-3. Confirm that `JIRA_PROJECT_KEY` is still set.
+3. Confirm the approved scope: keep `JIRA_PROJECT_KEY` set for one project, or
+   leave it empty only if the supervisor explicitly approves all visible
+   projects.
 4. Configure:
 
 ```env
@@ -335,7 +343,9 @@ the existing randomized timing around the five-minute base interval.
 - If using `JIRA_DATA_CENTER_PAT`, confirm that the PAT was copied completely
   and has not expired or been revoked.
 - If using `JIRA_USERNAME` and `JIRA_PASSWORD`, confirm that the same
-  credentials can log into Jira in the browser.
+  credentials belong to a Jira account with a local password.
+- If browser login redirects through SSO, ask the Jira administrator whether
+  REST Basic authentication is enabled and whether a service account is needed.
 - Confirm that only one intended authentication method is configured.
 
 ### Forbidden (HTTP 403)
@@ -406,7 +416,7 @@ real transition have both succeeded.
 | `POLLING_ENABLED` | `false` | Enables automatic background polling |
 | `DRY_RUN` | `true` | Prevents Jira transitions while testing |
 | `JIRA_POLL_INTERVAL` | `300000` | Five-minute base polling interval |
-| `JIRA_PROJECT_KEY` | required | Restricts the generated query to one project |
+| `JIRA_PROJECT_KEY` | recommended | Restricts the generated query to one project; empty means all visible projects |
 | `JIRA_JQL` | unset | Optional complete override of the generated JQL |
 | `JIRA_SOURCE_STATUS` | `Signalé Intégrateur` | Status searched by generated JQL |
 | `JIRA_TARGET_STATUS` | `En Analyse` | Workflow transition to execute |
@@ -421,3 +431,7 @@ real transition have both succeeded.
 - [ ] One manually triggered real transition succeeds.
 - [ ] The result is verified directly in Jira.
 - [ ] The supervisor approves the production JQL and automatic polling.
+
+The service reads every Jira search-result page. A broad query can therefore
+process more than Jira's first page of results; always verify its dry-run scope
+before setting `DRY_RUN=false`.

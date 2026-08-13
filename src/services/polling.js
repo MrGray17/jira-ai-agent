@@ -6,6 +6,8 @@ const DEFAULT_INTERVAL = 5 * 60 * 1000;
 let isPolling = false;
 let lastPollTime = null;
 let pollIntervalId = null;
+let initialPollTimeoutId = null;
+let automaticPollingActive = false;
 let lastPollResult = null;
 
 function envFlag(name, defaultValue = false) {
@@ -86,15 +88,22 @@ export function startPolling(intervalMs) {
   const baseInterval = intervalMs || parseInt(process.env.JIRA_POLL_INTERVAL) || DEFAULT_INTERVAL;
 
   if (!envFlag('POLLING_ENABLED', true)) {
+    stopPolling();
     logger.info('Automatic polling is disabled (POLLING_ENABLED=false).');
     return false;
   }
 
   if (pollIntervalId) {
-    clearInterval(pollIntervalId);
+    clearTimeout(pollIntervalId);
   }
+  if (initialPollTimeoutId) {
+    clearTimeout(initialPollTimeoutId);
+  }
+  automaticPollingActive = true;
 
   function scheduleNext() {
+    if (!automaticPollingActive) return;
+
     // Add randomness: +/- 30% of base interval
     // So 5 min becomes 3.5 - 6.5 min range
     const jitter = baseInterval * 0.3;
@@ -102,8 +111,13 @@ export function startPolling(intervalMs) {
     const interval = Math.round(randomized);
 
     pollIntervalId = setTimeout(async () => {
-      await pollOnce();
-      scheduleNext();
+      try {
+        await pollOnce();
+      } catch (err) {
+        logger.error({ err }, 'Automatic poll failed; the next poll will still be scheduled');
+      } finally {
+        scheduleNext();
+      }
     }, interval);
 
     logger.info(`Next poll in ${Math.round(interval / 1000)}s.`);
@@ -112,7 +126,16 @@ export function startPolling(intervalMs) {
   logger.info(`Polling started. Base interval: ${baseInterval / 1000}s (randomized).`);
 
   // First poll after 10 seconds
-  setTimeout(pollOnce, 10000).unref();
+  initialPollTimeoutId = setTimeout(async () => {
+    try {
+      await pollOnce();
+    } catch (err) {
+      logger.error({ err }, 'Initial automatic poll failed; recurring polling remains active');
+    } finally {
+      initialPollTimeoutId = null;
+    }
+  }, 10000);
+  initialPollTimeoutId.unref();
 
   // Schedule recurring polls
   scheduleNext();
@@ -120,6 +143,11 @@ export function startPolling(intervalMs) {
 }
 
 export function stopPolling() {
+  automaticPollingActive = false;
+  if (initialPollTimeoutId) {
+    clearTimeout(initialPollTimeoutId);
+    initialPollTimeoutId = null;
+  }
   if (pollIntervalId) {
     clearTimeout(pollIntervalId);
     pollIntervalId = null;

@@ -93,30 +93,54 @@ export async function searchByStatus(statusName) {
   const jql = customJql || (project
     ? `project = "${escapeJqlValue(project)}" AND ${statusJql}`
     : statusJql);
-  const url = `${baseUrl}/rest/api/2/search?jql=${encodeURIComponent(jql)}&fields=summary,status`;
-
   logger.info(`Searching: ${jql}`);
 
   try {
-    const response = await fetchWithRetry(url, { headers: getAuthHeaders() });
+    const issues = [];
+    const pageSize = 100;
+    let startAt = 0;
 
-    if (!response.ok) {
-      const body = await response.text();
-      logger.error(`Search failed: ${response.status} - ${body.substring(0, 300)}`);
-
-      if (response.status === 401) logger.error('AUTH FAILED - Check Jira credentials');
-      if (response.status === 403) logger.error('FORBIDDEN - Account lacks search permissions');
-      if (response.status === 404) logger.error('NOT FOUND - Check URL, is VPN connected?');
-
-      throw new JiraError(`Jira search failed (${response.status}): ${body.substring(0, 300)}`, {
-        operation: 'search',
-        status: response.status,
+    while (true) {
+      const params = new URLSearchParams({
+        jql,
+        fields: 'summary,status',
+        startAt: String(startAt),
+        maxResults: String(pageSize),
       });
+      const url = `${baseUrl}/rest/api/2/search?${params}`;
+      const response = await fetchWithRetry(url, { headers: getAuthHeaders() });
+
+      if (!response.ok) {
+        const body = await response.text();
+        logger.error(`Search failed: ${response.status} - ${body.substring(0, 300)}`);
+
+        if (response.status === 401) logger.error('AUTH FAILED - Check Jira credentials');
+        if (response.status === 403) logger.error('FORBIDDEN - Account lacks search permissions');
+        if (response.status === 404) logger.error('NOT FOUND - Check URL, is VPN connected?');
+
+        throw new JiraError(`Jira search failed (${response.status}): ${body.substring(0, 300)}`, {
+          operation: 'search',
+          status: response.status,
+        });
+      }
+
+      const data = await response.json();
+      if (!Array.isArray(data.issues)) {
+        throw new JiraError('Jira search returned an invalid response: issues is missing', {
+          operation: 'search',
+          status: response.status,
+        });
+      }
+
+      issues.push(...data.issues);
+      const total = Number.isFinite(data.total) ? data.total : issues.length;
+      if (data.issues.length === 0 || issues.length >= total) break;
+
+      startAt += data.issues.length;
     }
 
-    const data = await response.json();
-    logger.info(`Found ${data.issues?.length || 0} ticket(s) with status "${statusName}"`);
-    return data.issues || [];
+    logger.info(`Found ${issues.length} ticket(s) with status "${statusName}"`);
+    return issues;
   } catch (err) {
     logger.error({ err }, 'Search error');
     if (err instanceof JiraError) throw err;
@@ -126,8 +150,7 @@ export async function searchByStatus(statusName) {
 
 export async function transitionIssue(issueKey, targetStatus) {
   const baseUrl = requireConfig('JIRA_BASE_URL', 'YOUR_JIRA_DC_URL_HERE').replace(/\/$/, '');
-
-  const transitionsUrl = `${baseUrl}/rest/api/2/issue/${issueKey}/transitions`;
+  const transitionsUrl = `${baseUrl}/rest/api/2/issue/${encodeURIComponent(issueKey)}/transitions`;
 
   try {
     logger.info(`Fetching transitions for ${issueKey}...`);

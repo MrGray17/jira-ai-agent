@@ -58,8 +58,11 @@ See `.env.example` or `SUPERVISOR_SETUP.md` for all options.
 - `DRY_RUN` searches and reports matches without changing Jira.
 - `JIRA_DATA_CENTER_PAT` is used for Bearer-token auth when PATs are enabled.
 - `JIRA_USERNAME` and `JIRA_PASSWORD` are used for Basic auth when PATs are not
-  available.
-- `JIRA_PROJECT_KEY` adds a project restriction to the status search.
+  available. This requires Jira REST Basic authentication to be enabled and an
+  account with a usable Jira password; an SSO-only browser login may not work.
+- `JIRA_PROJECT_KEY` adds a recommended project restriction to the status
+  search. It is optional; leaving it empty searches every project visible to
+  the Jira account.
 - `JIRA_JQL` optionally replaces the generated query completely and takes
   precedence over the project and source-status settings.
 
@@ -67,6 +70,10 @@ The manual poll response reports how many tickets were found, transitioned, or
 failed, plus a per-ticket result. A successful search with no matches returns
 `found: 0`; Jira configuration, authentication, HTTP, and network failures
 return an error instead of looking like an empty search.
+
+Search results are paginated, so a broad query is not silently limited to
+Jira's first result page. Broad real transitions should still be enabled only
+after the supervisor approves the query returned by a dry run.
 
 ## Documentation
 
