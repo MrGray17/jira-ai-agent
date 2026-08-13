@@ -52,12 +52,15 @@ app.listen(PORT, async () => {
   // Validate .env
   const jiraUrl = process.env.JIRA_BASE_URL || '';
   const pat = process.env.JIRA_DATA_CENTER_PAT || '';
+  const username = process.env.JIRA_USERNAME || '';
+  const password = process.env.JIRA_PASSWORD || '';
 
   if (!jiraUrl || jiraUrl.includes('YOUR_JIRA_DC_URL_HERE')) {
     logger.warn('JIRA_BASE_URL not configured in .env');
   }
-  if (!pat || pat.includes('YOUR_PERSONAL_ACCESS_TOKEN_HERE')) {
-    logger.warn('JIRA_DATA_CENTER_PAT not configured in .env');
+  if ((!pat || pat.includes('YOUR_PERSONAL_ACCESS_TOKEN_HERE'))
+    && (!username || username.includes('YOUR_JIRA_USERNAME_HERE') || !password || password.includes('YOUR_JIRA_PASSWORD_HERE'))) {
+    logger.warn('Jira authentication not configured in .env. Set JIRA_DATA_CENTER_PAT or JIRA_USERNAME/JIRA_PASSWORD.');
   }
 
   // Start polling

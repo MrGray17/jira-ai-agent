@@ -23,13 +23,14 @@ matching ticket keys without changing any ticket.
 Ask the Jira administrator or project supervisor for:
 
 1. The Jira project key, for example `GRC`.
-2. A Jira Personal Access Token (PAT) belonging to a test account.
+2. Jira credentials for a test account. Use a Personal Access Token (PAT) if
+   this Jira instance supports it; otherwise use username/password.
 3. Confirmation that the account can browse the project and transition issues.
 4. One designated test ticket in the `Signalé Intégrateur` status.
 5. VPN or internal-network access to `https://jira.iamdg.net.ma`.
 
-Do not send the PAT by email or paste it into tickets, screenshots, chat, or
-logs. The PAT belongs only in the local `.env` file.
+Do not send the token or password by email or paste it into tickets,
+screenshots, chat, or logs. Credentials belong only in the local `.env` file.
 
 ---
 
@@ -91,9 +92,11 @@ npm install
 
 ---
 
-## 4. Create a Jira Personal Access Token
+## 4. Confirm the Jira Authentication Method
 
-The exact menu labels can depend on Jira configuration.
+Use one of these two methods.
+
+### Option A: Personal Access Token
 
 1. Open Jira and select the user profile.
 2. Open **Personal Access Tokens**.
@@ -101,6 +104,13 @@ The exact menu labels can depend on Jira configuration.
 4. Name it something clear, such as `jira-ai-agent-test`.
 5. Use a short expiry date appropriate for the test.
 6. Copy the token immediately; Jira will not display it again.
+
+If the Personal Access Tokens menu does not exist, use Option B instead.
+
+### Option B: Username and Password
+
+Use the username and password of the approved Jira test account. This is the
+fallback when the Jira instance does not support Personal Access Tokens.
 
 The account needs permission to:
 
@@ -123,7 +133,13 @@ PORT=3000
 NODE_ENV=development
 
 JIRA_BASE_URL=https://jira.iamdg.net.ma
-JIRA_DATA_CENTER_PAT=PASTE_THE_TEST_ACCOUNT_PAT_HERE
+
+# Use this if Personal Access Tokens are available:
+JIRA_DATA_CENTER_PAT=
+
+# Use this if Personal Access Tokens are not available:
+JIRA_USERNAME=PASTE_THE_TEST_ACCOUNT_USERNAME_HERE
+JIRA_PASSWORD=PASTE_THE_TEST_ACCOUNT_PASSWORD_HERE
 
 POLLING_ENABLED=false
 DRY_RUN=true
@@ -316,9 +332,11 @@ the existing randomized timing around the five-minute base interval.
 
 ### Authentication failure (HTTP 401)
 
-- Confirm that the PAT was copied completely.
-- Check whether it expired or was revoked.
-- Create a replacement PAT if necessary.
+- If using `JIRA_DATA_CENTER_PAT`, confirm that the PAT was copied completely
+  and has not expired or been revoked.
+- If using `JIRA_USERNAME` and `JIRA_PASSWORD`, confirm that the same
+  credentials can log into Jira in the browser.
+- Confirm that only one intended authentication method is configured.
 
 ### Forbidden (HTTP 403)
 
@@ -333,7 +351,7 @@ This is not a connection error. Check:
 - the spelling and accents in `Signalé Intégrateur`;
 - whether the test ticket currently has that status;
 - whether a custom `JIRA_JQL` is overriding the normal query;
-- whether the PAT account can see the ticket.
+- whether the Jira account can see the ticket.
 
 ### `transition-not-found`
 
@@ -382,7 +400,9 @@ real transition have both succeeded.
 |---|---:|---|
 | `PORT` | `3000` | Local HTTP port |
 | `JIRA_BASE_URL` | `https://jira.iamdg.net.ma` | Jira Data Center base URL |
-| `JIRA_DATA_CENTER_PAT` | required | Jira test-account token |
+| `JIRA_DATA_CENTER_PAT` | optional | Jira test-account token, if PATs are available |
+| `JIRA_USERNAME` | optional | Jira test-account username, if PATs are unavailable |
+| `JIRA_PASSWORD` | optional | Jira test-account password, if PATs are unavailable |
 | `POLLING_ENABLED` | `false` | Enables automatic background polling |
 | `DRY_RUN` | `true` | Prevents Jira transitions while testing |
 | `JIRA_POLL_INTERVAL` | `300000` | Five-minute base polling interval |
@@ -395,7 +415,7 @@ real transition have both succeeded.
 
 - [ ] Jira opens from the test machine.
 - [ ] The project key and designated test ticket are confirmed.
-- [ ] The PAT account has the required permissions.
+- [ ] The Jira account has the required permissions.
 - [ ] Automatic polling is disabled for the initial tests.
 - [ ] Dry run returns only the expected ticket.
 - [ ] One manually triggered real transition succeeds.

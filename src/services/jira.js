@@ -25,9 +25,30 @@ function escapeJqlValue(value) {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+function getAuthConfig() {
+  const pat = process.env.JIRA_DATA_CENTER_PAT?.trim();
+  if (pat && !pat.includes('YOUR_PERSONAL_ACCESS_TOKEN_HERE')) {
+    return { scheme: 'Bearer', value: pat };
+  }
+
+  const username = process.env.JIRA_USERNAME?.trim();
+  const password = process.env.JIRA_PASSWORD;
+  if (username && password && !username.includes('YOUR_JIRA_USERNAME_HERE') && !password.includes('YOUR_JIRA_PASSWORD_HERE')) {
+    return {
+      scheme: 'Basic',
+      value: Buffer.from(`${username}:${password}`).toString('base64'),
+    };
+  }
+
+  throw new JiraError('Jira authentication is not configured. Set either JIRA_DATA_CENTER_PAT or JIRA_USERNAME/JIRA_PASSWORD.', {
+    operation: 'configuration',
+  });
+}
+
 function getAuthHeaders() {
+  const auth = getAuthConfig();
   return {
-    Authorization: `Bearer ${process.env.JIRA_DATA_CENTER_PAT}`,
+    Authorization: `${auth.scheme} ${auth.value}`,
     'Content-Type': 'application/json',
     'Accept': 'application/json',
     'Accept-Language': 'fr-FR,fr;q=0.9,en-US;q=0.8,en;q=0.7',
@@ -65,7 +86,6 @@ async function fetchWithRetry(url, options = {}, retries = MAX_RETRIES) {
 
 export async function searchByStatus(statusName) {
   const baseUrl = requireConfig('JIRA_BASE_URL', 'YOUR_JIRA_DC_URL_HERE').replace(/\/$/, '');
-  requireConfig('JIRA_DATA_CENTER_PAT', 'YOUR_PERSONAL_ACCESS_TOKEN_HERE');
 
   const customJql = process.env.JIRA_JQL?.trim();
   const project = process.env.JIRA_PROJECT_KEY?.trim();
@@ -84,7 +104,7 @@ export async function searchByStatus(statusName) {
       const body = await response.text();
       logger.error(`Search failed: ${response.status} - ${body.substring(0, 300)}`);
 
-      if (response.status === 401) logger.error('AUTH FAILED - Check PAT token');
+      if (response.status === 401) logger.error('AUTH FAILED - Check Jira credentials');
       if (response.status === 403) logger.error('FORBIDDEN - Account lacks search permissions');
       if (response.status === 404) logger.error('NOT FOUND - Check URL, is VPN connected?');
 
@@ -106,7 +126,6 @@ export async function searchByStatus(statusName) {
 
 export async function transitionIssue(issueKey, targetStatus) {
   const baseUrl = requireConfig('JIRA_BASE_URL', 'YOUR_JIRA_DC_URL_HERE').replace(/\/$/, '');
-  requireConfig('JIRA_DATA_CENTER_PAT', 'YOUR_PERSONAL_ACCESS_TOKEN_HERE');
 
   const transitionsUrl = `${baseUrl}/rest/api/2/issue/${issueKey}/transitions`;
 

@@ -19,6 +19,8 @@ npm install
 ```
 
 Then configure `.env` with your Jira credentials (see `SUPERVISOR_SETUP.md`).
+The service supports either a Jira Personal Access Token or Jira
+username/password authentication if PATs are not available on the target Jira.
 
 For Monday's first connection, start safely with `DRY_RUN=true`, confirm the
 returned ticket keys, and only then set `DRY_RUN=false`. Set
@@ -54,6 +56,9 @@ See `.env.example` or `SUPERVISOR_SETUP.md` for all options.
 - `POLLING_ENABLED` controls automatic background polling. Manual
   `POST /api/poll` remains available when it is false.
 - `DRY_RUN` searches and reports matches without changing Jira.
+- `JIRA_DATA_CENTER_PAT` is used for Bearer-token auth when PATs are enabled.
+- `JIRA_USERNAME` and `JIRA_PASSWORD` are used for Basic auth when PATs are not
+  available.
 - `JIRA_PROJECT_KEY` adds a project restriction to the status search.
 - `JIRA_JQL` optionally replaces the generated query completely and takes
   precedence over the project and source-status settings.
