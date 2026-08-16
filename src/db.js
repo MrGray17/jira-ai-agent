@@ -34,6 +34,19 @@ export async function initializeDatabase() {
       )
     `);
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS notifications (
+        id SERIAL PRIMARY KEY,
+        ticket_key VARCHAR(50) NOT NULL,
+        customer_email VARCHAR(200),
+        message TEXT,
+        channel VARCHAR(20) DEFAULT 'email',
+        type VARCHAR(20),
+        status VARCHAR(20),
+        sent_at TIMESTAMP DEFAULT NOW()
+      )
+    `);
+
     console.log('[Database] Tables initialized successfully.');
   } catch (err) {
     console.error('[Database] Table initialization failed:', err.message);

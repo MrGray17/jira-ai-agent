@@ -53,4 +53,14 @@ router.get('/api/sla-status', async (req, res) => {
   }
 });
 
+router.get('/api/notifications', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM notifications ORDER BY sent_at DESC LIMIT 50');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('[Notification] Failed to fetch notifications:', err.message);
+    res.json([]);
+  }
+});
+
 export default router;

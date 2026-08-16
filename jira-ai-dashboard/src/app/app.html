@@ -1,14 +1,35 @@
 <div class="terminal-container">
   
+  <!-- Notification Stack (Anomaly Alerts) -->
+  <div class="notif-stack" *ngIf="notifications.length > 0">
+    <div *ngFor="let n of notifications; let i = index" 
+         class="notif-card"
+         [ngClass]="{
+           'notif-critical': n.category === 'SECURITY_ALERT' || n.risk === 'HIGH',
+           'notif-warn': n.category === 'BUG' && n.risk !== 'HIGH',
+           'notif-info': n.category === 'FEATURE_REQUEST' && n.risk !== 'HIGH'
+         }">
+      <div class="notif-header">
+        <span class="notif-title">⚠ ANOMALY DETECTED</span>
+        <button class="notif-close" (click)="dismissNotification(i)">[X]</button>
+      </div>
+      <div class="notif-body">
+        <span class="notif-ticket">ID: {{ n.ticketKey }}</span>
+        <span class="notif-badges">TYPE // {{ n.category }} | RISK // {{ n.risk }}</span>
+        <span class="notif-summary">{{ n.summary }}</span>
+      </div>
+    </div>
+  </div>
+
   <!-- SOC Header -->
   <header class="soc-header">
     <div class="brand-block">
       <h1>Jira Triage Engine</h1>
       <div class="meta-data">
-        
+        <span class="live-indicator">● LIVE POLLING: 10s</span>
       </div>
     </div>
-    <button class="btn-sync" (click)="fetchData()">[ EXECUTE SYNC ]</button>
+    <button class="btn-sync" (click)="manualSync()">[ EXECUTE SYNC ]</button>
   </header>
 
   <!-- Idle / Awaiting Payload -->
@@ -27,6 +48,15 @@
       <div class="card-header">
         <span class="ticket-id">ID: {{ log.ticketKey }}</span>
         <span class="timestamp">SYS_TIME: {{ log.timestamp | date:'HH:mm:ss:SSS' }}</span>
+      </div>
+
+      <!-- Customer Notification Status -->
+      <div class="notify-row" *ngIf="notifyStatus.has(log.ticketKey)">
+        <span *ngFor="let n of notifyStatus.get(log.ticketKey)"
+              class="notify-badge"
+              [ngClass]="{ 'notify-sent': n.status === 'SENT', 'notify-failed': n.status === 'FAILED', 'notify-skipped': n.status === 'SKIPPED' }">
+          {{ n.status === 'SENT' ? '✓ CUSTOMER NOTIFIED' : n.status === 'FAILED' ? '✗ NOTIFY FAILED' : '○ NOTIFY SKIPPED' }} ({{ n.type | uppercase }})
+        </span>
       </div>
 
       <!-- Ticket Core -->

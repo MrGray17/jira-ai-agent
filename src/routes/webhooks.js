@@ -4,6 +4,7 @@ import { verifyJiraSignature } from '../middleware/auth.js';
 import { triageTicket } from '../services/ai.js';
 import { transitionIssueToInProgress } from '../services/jira.js';
 import { getSlaHoursForRisk } from '../services/sla.js';
+import { notifyCustomer } from '../services/notifications.js';
 
 const router = Router();
 
@@ -21,6 +22,7 @@ router.post('/webhooks/jira', verifyJiraSignature, async (req, res) => {
     const ticketKey = payload.issue.key;
     const summary = payload.issue.fields.summary;
     const currentStatus = payload.issue.fields.status.name;
+    const customerEmail = payload.issue.fields.reporter?.emailAddress;
 
     console.log(`\n=========================================`);
     console.log(`[Ingest] Inbound Webhook Verified: ${ticketKey}`);
@@ -70,9 +72,58 @@ router.post('/webhooks/jira', verifyJiraSignature, async (req, res) => {
 
     await transitionIssueToInProgress(ticketKey);
 
+    // Notify customer that their anomaly is being treated (Phase 1)
+    await notifyCustomer(ticketKey, customerEmail, 'received');
+
     console.log(`=========================================`);
   } catch (error) {
     console.error('[System Error] Webhook parsing failed:', error.message);
+  }
+});
+
+router.post('/webhooks/jira-updates', verifyJiraSignature, async (req, res) => {
+  try {
+    res.status(200).json({ status: 'received' });
+
+    const payload = req.body;
+
+    if (!payload.issue) {
+      console.log('[Webhook Warning] Received update payload without issue data.');
+      return;
+    }
+
+    const ticketKey = payload.issue.key;
+    const customerEmail = payload.issue.fields.reporter?.emailAddress;
+    const changelog = payload.changelog;
+
+    // Only react to status changes (engineer picking up the issue)
+    const statusChange = changelog?.items?.find(
+      (item) => item.field === 'status' || item.fieldId === 'status',
+    );
+
+    if (!statusChange) {
+      console.log(`[Update] No status change for ${ticketKey}. Skipping notification.`);
+      return;
+    }
+
+    const newStatus = statusChange.toString;
+    const treatmentStatuses = (process.env.TREATMENT_STATUSES || 'In Progress,In Treatment,In Development')
+      .split(',')
+      .map((s) => s.trim().toLowerCase());
+
+    if (!treatmentStatuses.includes(newStatus.toLowerCase())) {
+      console.log(`[Update] ${ticketKey} moved to "${newStatus}". Not a treatment status. Skipping.`);
+      return;
+    }
+
+    const engineer = payload.issue.fields.assignee?.displayName || null;
+    console.log(`[Update] ${ticketKey} entered treatment (${newStatus}). Notifying customer...`);
+
+    await notifyCustomer(ticketKey, customerEmail, 'treatment', engineer);
+
+    console.log(`=========================================`);
+  } catch (error) {
+    console.error('[System Error] Update webhook parsing failed:', error.message);
   }
 });
 
