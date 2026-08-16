@@ -13,14 +13,32 @@ export interface TriageLog {
   timestamp: string;
 }
 
+export interface NotificationRecord {
+  id: number;
+  ticket_key: string;
+  customer_email: string;
+  message: string;
+  channel: string;
+  type: string;
+  status: string;
+  sent_at: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
-export class TriageService { // This will now sit perfectly inside triage.ts
+export class TriageService {
   private http = inject(HttpClient);
-  private apiUrl = 'http://192.168.1.99:3000/api/triage-logs';
+  
+  // Use relative URL for same-origin, or configure via environment
+  private apiUrl = 'http://localhost:3000/api/triage-logs';
+  private notificationsUrl = 'http://localhost:3000/api/notifications';
 
   getTriageLogs(): Observable<TriageLog[]> {
     return this.http.get<TriageLog[]>(this.apiUrl);
+  }
+
+  getNotifications(): Observable<NotificationRecord[]> {
+    return this.http.get<NotificationRecord[]>(this.notificationsUrl);
   }
 }
