@@ -2,7 +2,9 @@ import express from 'express';
 import dotenv from 'dotenv';
 import { corsMiddleware } from './src/middleware/cors.js';
 import webhookRoutes from './src/routes/webhooks.js';
+import apiRoutes from './src/routes/api.js';
 import { startPolling, getPollingStatus, pollOnce } from './src/services/polling.js';
+import { testConnection, initializeDatabase } from './src/db.js';
 import logger from './src/logger.js';
 
 dotenv.config();
@@ -20,6 +22,7 @@ app.use(corsMiddleware);
 
 // Routes
 app.use(webhookRoutes);
+app.use(apiRoutes);
 
 // Manual poll trigger
 app.post('/api/poll', async (req, res) => {
@@ -62,6 +65,10 @@ app.listen(PORT, async () => {
     && (!username || username.includes('YOUR_JIRA_USERNAME_HERE') || !password || password.includes('YOUR_JIRA_PASSWORD_HERE'))) {
     logger.warn('Jira authentication not configured in .env. Set JIRA_DATA_CENTER_PAT or JIRA_USERNAME/JIRA_PASSWORD.');
   }
+
+  // Initialize database
+  testConnection();
+  initializeDatabase();
 
   // Start polling
   startPolling();
